@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VR Stream Publisher - Location A</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #1a1a2e;
+            color: white;
+        }
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: #16213e;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 20px rgba(0,0,0,0.3);
+        }
+        .video-container {
+            display: flex;
+            gap: 20px;
+            margin: 20px 0;
+        }
+        .video-box {
+            flex: 1;
+            text-align: center;
+        }
+        video {
+            width: 100%;
+            max-width: 400px;
+            height: 300px;
+            background: #000;
+            border-radius: 8px;
+        }
+        .controls {
+            background: #0e1628;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .control-group {
+            margin: 15px 0;
+        }
+        input, select, button {
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid #333;
+            background: #2a2a3e;
+            color: white;
+            font-size: 14px;
+        }
+        input {
+            width: 200px;
+        }
+        button {
+            background: #0066cc;
+            border: 1px solid #0052a3;
+            cursor: pointer;
+            margin: 5px;
+            min-width: 120px;
+        }
+        button:hover { background: #0052a3; }
+        button:disabled { background: #666; cursor: not-allowed; }
+        button.danger { background: #cc0000; border-color: #990000; }
+        button.danger:hover { background: #990000; }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        .status.success { background: #0d5016; color: #90ee90; }
+        .status.error { background: #5d1a1d; color: #ffb3ba; }
+        .status.info { background: #1e4d72; color: #87ceeb; }
+        .status.warning { background: #664d00; color: #ffeb9c; }
+        #log {
+            background: #0a0a0a;
+            padding: 15px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            height: 200px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            border: 1px solid #333;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .stat-box {
+            background: #0e1628;
+            padding: 15px;
+            border-radius: 4px;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #00ff88;
+        }
+
+        /* New Compact Layout */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 400px 1fr 400px;
+            gap: 30px;
+            margin: 20px 0;
+        }
+
+        .settings-column {
+            background: #0e1628;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .settings-column h3 {
+            margin-top: 0;
+            color: #00ff88;
+            font-size: 16px;
+        }
+
+        .settings-column .control-group {
+            margin: 10px 0;
+        }
+
+        .settings-column label {
+            display: block;
+            font-size: 12px;
+            margin-bottom: 3px;
+        }
+
+        .control-row {
+            display: flex;
+            gap: 10px;
+            margin: 10px 0;
+        }
+
+        .control-row .control-item {
+            flex: 1;
+        }
+
+        .control-row .control-item label {
+            font-size: 12px;
+            margin-bottom: 3px;
+        }
+
+        .control-row .control-item input,
+        .control-row .control-item select {
+            width: 100%;
+        }
+
+        .button-row {
+            display: flex;
+            gap: 5px;
+            margin: 10px 0;
+        }
+
+        .button-row button {
+            flex: 1;
+            min-width: auto;
+        }
+
+        .preview-column {
+            text-align: center;
+            background: #0e1628;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .preview-column h3 {
+            margin-top: 0;
+            color: #00ff88;
+            font-size: 16px;
+        }
+
+        .logs-column {
+            background: #0e1628;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .logs-column h3 {
+            margin-top: 0;
+            color: #00ff88;
+            font-size: 16px;
+        }
+
+        .crop-preview-row {
+            background: #0e1628;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .crop-preview-row h3 {
+            color: #00ff88;
+            margin-top: 0;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 1700px) {
+            .container {
+                max-width: 95%;
+                margin: 10px auto;
+            }
+        }
+
+        @media (max-width: 1400px) {
+            .main-layout {
+                grid-template-columns: 350px 1fr 350px;
+                gap: 25px;
+            }
+        }
+
+        @media (max-width: 1200px) {
+            .main-layout {
+                grid-template-columns: 300px 1fr 300px;
+                gap: 20px;
+            }
+            .preview-column video {
+                max-width: 500px !important;
+                height: 281px !important;
+            }
+        }
+
+        @media (max-width: 1000px) {
+            .main-layout {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            .preview-column video {
+                max-width: 600px !important;
+                height: 337px !important;
+            }
+        }
+
+        @media (max-width: 700px) {
+            .preview-column video {
+                max-width: 100% !important;
+                height: auto !important;
+                aspect-ratio: 16/9;
+            }
+            .settings-column .control-group {
+                margin: 8px 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎥 VR Stream Publisher - Location A <span id="statsDisplay" style="font-size: 0.6em; color: #00ff88;">(<span id="viewerCountTitle">0</span> viewers, <span id="bitrateTitle">0</span> kbps, <span id="qualityTitle">-</span>)</span></h1>
+        <div id="connectionStatus" class="status info">Ready to publish</div>
+
+        <!-- Main 3-Column Layout -->
+        <div class="main-layout">
+            <!-- Column 1: Settings -->
+            <div class="settings-column">
+                <h3>Settings</h3>
+                <div class="control-group">
+                    <label>Room ID: </label>
+                    <input type="text" id="roomId" value="work-location-stream" placeholder="Enter room ID" style="width: 180px;">
+                </div>
+                <div class="control-group">
+                    <button id="connectBtn" onclick="initializePublisher()">Start Publishing</button>
+                    <button id="stopBtn" onclick="stopPublishing()" disabled class="danger">Stop Publishing</button>
+                </div>
+
+                <div class="control-row">
+                    <div class="control-item">
+                        <label>Video Quality: </label>
+                        <select id="videoQuality">
+                            <option value="vr" selected>VR SBS (3840x1920)</option>
+                        </select>
+                    </div>
+                    <div class="control-item">
+                        <label>Frame Rate: </label>
+                        <select id="frameRate">
+                            <option value="24">24 FPS</option>
+                            <option value="30" selected>30 FPS</option>
+                            <option value="60">60 FPS</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label>SBS Uniform Crop: </label>
+                    <input type="number" id="uniformCrop" min="0" max="500" value="350">px
+                    <p style="font-size: 11px; color: #888; margin: 5px 0 0 0;">Applied to all sides for square halves (1420x1420 each)</p>
+                </div>
+
+                <div class="button-row">
+                    <button id="toggleCropPreview" onclick="toggleCropPreview()">👁️ Hide Preview</button>
+                    <button id="cameraBtn" onclick="switchToCamera()">📷 Camera</button>
+                </div>
+
+                <div class="control-group">
+                    <label>
+                        <input type="checkbox" id="publishCroppedToggle" onchange="togglePublishCropped()" checked>
+                        Publish Cropped Stream
+                    </label>
+                </div>
+
+                <div class="button-row">
+                    <button id="screenBtn" onclick="switchToScreen()">🖥️ Screen Share</button>
+                    <button id="testBtn" onclick="sendTestMessage()">📤 Send Test Message</button>
+                </div>
+            </div>
+
+            <!-- Column 2: Original Video Preview -->
+            <div class="preview-column">
+                <h3>Original Video Preview</h3>
+                <video id="localVideo" autoplay muted playsinline style="width: 100%; max-width: 600px; height: 337px; background: #000; border-radius: 8px;"></video>
+                <p><small>What you're broadcasting</small></p>
+            </div>
+
+            <!-- Column 3: Logs -->
+            <div class="logs-column">
+                <h3>Publisher Log <button onclick="clearLog()" style="font-size: 12px; padding: 5px;">Clear</button></h3>
+                <div id="log" style="height: 350px;"></div>
+            </div>
+        </div>
+
+        <!-- Row 2: Cropped Video Preview -->
+        <div class="crop-preview-row">
+            <h3>Cropped Video Preview</h3>
+            <canvas id="croppedCanvas" style="display:block; max-width: 100%; border: 2px solid #00ff88; border-radius: 8px;"></canvas>
+            <p id="cropPreviewText" style="display:block;"><small>Cropped output (what viewers will see)</small></p>
+        </div>
+    </div>
+
+    <!-- Local VDO.ninja SDK -->
+    <script src="js/vdo-ninja-sdk.js"></script>
+    <script src="js/publisher.js"></script>
+</body>
+</html>

@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2D Video Viewer - Intel RealSense Stream</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #0a0a0a;
+            color: white;
+            overflow: hidden;
+        }
+
+        #videoContainer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000;
+        }
+
+        #remoteVideo {
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            display: block;
+        }
+
+        #controls {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 20px;
+            border-radius: 8px;
+            min-width: 350px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        #controls h2 {
+            margin-bottom: 15px;
+            color: #00ff88;
+            font-size: 18px;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 13px;
+            color: #ccc;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #333;
+            border-radius: 4px;
+            background: #1a1a1a;
+            color: white;
+            font-size: 14px;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+
+        #connectBtn {
+            background: #007bff;
+            color: white;
+            width: 100%;
+        }
+
+        #connectBtn:hover {
+            background: #0056b3;
+        }
+
+        #connectBtn:disabled {
+            background: #555;
+            cursor: not-allowed;
+        }
+
+        #status {
+            padding: 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-bottom: 10px;
+        }
+
+        #status.ready {
+            background: #1e4d72;
+            color: #87ceeb;
+        }
+
+        #status.connecting {
+            background: #664d00;
+            color: #ffeb9c;
+        }
+
+        #status.connected {
+            background: #0d5016;
+            color: #90ee90;
+        }
+
+        #status.error {
+            background: #5d1a1d;
+            color: #ffb3ba;
+        }
+
+        #streamInfo {
+            font-size: 11px;
+            color: #aaa;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #333;
+        }
+
+        #debugLog {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 400px;
+            max-height: 300px;
+            background: rgba(0, 0, 0, 0.9);
+            color: #00ff00;
+            font-family: monospace;
+            font-size: 11px;
+            padding: 15px;
+            border-radius: 8px;
+            overflow-y: auto;
+            z-index: 999;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        #debugLog .log-header {
+            color: #ffff00;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        #debugLog .log-entry {
+            margin-bottom: 3px;
+            word-wrap: break-word;
+        }
+
+        #debugLog .log-entry.success {
+            color: #00ff88;
+        }
+
+        #debugLog .log-entry.error {
+            color: #ff4444;
+        }
+
+        #debugLog .log-entry.warning {
+            color: #ffaa00;
+        }
+
+        .button-row {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .button-row button {
+            flex: 1;
+        }
+
+        #toggleControls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid #333;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            z-index: 1001;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            #controls {
+                width: calc(100% - 40px);
+                min-width: auto;
+            }
+
+            #debugLog {
+                width: calc(100% - 40px);
+                max-height: 150px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="videoContainer">
+        <video id="remoteVideo" autoplay playsinline></video>
+    </div>
+
+    <button id="toggleControls" onclick="toggleControls()">Hide Controls</button>
+
+    <div id="controls">
+        <h2>📹 2D Stream Viewer</h2>
+
+        <div id="status" class="ready">Ready to connect</div>
+
+        <div class="control-group">
+            <label>Room ID:</label>
+            <input type="text" id="roomInput" value="realsense-stream" placeholder="Enter room ID">
+        </div>
+
+        <button id="connectBtn" onclick="handleConnect()">Connect to Stream</button>
+
+        <div id="streamInfo"></div>
+    </div>
+
+    <div id="debugLog">
+        <div class="log-header">🔍 Debug Log:</div>
+    </div>
+
+    <script src="js/vdo-ninja-sdk.js"></script>
+    <script>
+        // Globals
+        let vdo = null;
+        let isConnected = false;
+        let remoteVideo = document.getElementById('remoteVideo');
+        let controlsVisible = true;
+
+        // Logging
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const fullMessage = `[${timestamp}] ${message}`;
+            console.log(fullMessage);
+
+            const debugLog = document.getElementById('debugLog');
+            const logEntry = document.createElement('div');
+            logEntry.className = 'log-entry';
+
+            if (type === 'success' || message.includes('✓')) {
+                logEntry.classList.add('success');
+            } else if (type === 'error' || message.includes('✗')) {
+                logEntry.classList.add('error');
+            } else if (type === 'warning' || message.includes('⚠')) {
+                logEntry.classList.add('warning');
+            }
+
+            logEntry.textContent = fullMessage;
+            debugLog.appendChild(logEntry);
+            debugLog.scrollTop = debugLog.scrollHeight;
+        }
+
+        function updateStatus(message, statusClass = 'ready') {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = statusClass;
+            log(message);
+        }
+
+        function updateStreamInfo(info) {
+            document.getElementById('streamInfo').textContent = info;
+        }
+
+        // Query depth from RealSense server
+        async function queryDepth(x, y, width, height) {
+            try {
+                // RealSense server on HTTPS port 8003
+                const realsenseServer = `https://${window.location.hostname}:8003`;
+                const url = `${realsenseServer}/api/depth?x=${x}&y=${y}&width=${width}&height=${height}`;
+
+                log(`🔍 Querying depth at (${x}, ${y})...`);
+
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.success) {
+                    const depth_mm = data.depth_mm;
+                    const depth_m = data.depth_m;
+                    const camera_coords = data.camera;
+
+                    log(`✓ Depth: ${depth_mm}mm (${depth_m.toFixed(3)}m) at camera coords (${camera_coords.x}, ${camera_coords.y})`, 'success');
+
+                    console.log('DEPTH_RESULT:', {
+                        stream_coords: {x, y, width, height},
+                        camera_coords: camera_coords,
+                        depth_mm: depth_mm,
+                        depth_m: depth_m,
+                        full_response: data
+                    });
+
+                    // Update stream info with depth
+                    updateStreamInfo(`Last click: (${x}, ${y}) → Depth: ${depth_mm}mm (${depth_m.toFixed(3)}m)`);
+
+                } else {
+                    log(`✗ Depth query failed: ${data.error}`, 'error');
+                }
+
+            } catch (error) {
+                log(`✗ Error querying depth: ${error.message}`, 'error');
+                console.error('Depth query error:', error);
+            }
+        }
+
+        // Click detection for RealSense depth lookup
+        function setupClickDetection() {
+            remoteVideo.addEventListener('click', (event) => {
+                // Get click position relative to video element
+                const rect = remoteVideo.getBoundingClientRect();
+                const clickX = event.clientX - rect.left;
+                const clickY = event.clientY - rect.top;
+
+                // Convert display coordinates to actual video pixel coordinates
+                const scaleX = remoteVideo.videoWidth / rect.width;
+                const scaleY = remoteVideo.videoHeight / rect.height;
+                const pixelX = Math.floor(clickX * scaleX);
+                const pixelY = Math.floor(clickY * scaleY);
+
+                // Validate coordinates are within bounds
+                if (pixelX >= 0 && pixelX < remoteVideo.videoWidth &&
+                    pixelY >= 0 && pixelY < remoteVideo.videoHeight) {
+
+                    log(`📍 Clicked pixel: (${pixelX}, ${pixelY}) in ${remoteVideo.videoWidth}x${remoteVideo.videoHeight} frame`, 'success');
+
+                    // Structured output for backend depth lookup
+                    const depthLookup = {
+                        x: pixelX,
+                        y: pixelY,
+                        width: remoteVideo.videoWidth,
+                        height: remoteVideo.videoHeight,
+                        timestamp: Date.now()
+                    };
+
+                    console.log('DEPTH_LOOKUP:', depthLookup);
+
+                    // Query RealSense server for depth value
+                    queryDepth(pixelX, pixelY, remoteVideo.videoWidth, remoteVideo.videoHeight);
+                } else {
+                    log(`⚠ Click outside video bounds: (${pixelX}, ${pixelY})`, 'warning');
+                }
+            });
+
+            log('✓ Click detection enabled for RealSense depth lookup', 'success');
+        }
+
+        // Connect to stream
+        async function connectToStream() {
+            try {
+                const roomId = document.getElementById('roomInput').value.trim();
+                if (!roomId) {
+                    updateStatus('Please enter a room ID', 'error');
+                    return;
+                }
+
+                updateStatus('Connecting to VDO.ninja...', 'connecting');
+                document.getElementById('connectBtn').disabled = true;
+                document.getElementById('connectBtn').textContent = 'Connecting...';
+
+                // Initialize VDO.ninja SDK
+                log('Creating VDO.ninja SDK instance...');
+                vdo = new VDONinjaSDK();
+
+                // Set up event listeners
+                vdo.addEventListener('connected', () => {
+                    log('✓ Connected to VDO.ninja servers', 'success');
+                    updateStatus('Connected to VDO.ninja', 'connected');
+                });
+
+                vdo.addEventListener('disconnected', () => {
+                    log('✗ Disconnected from VDO.ninja servers', 'error');
+                    updateStatus('Disconnected from VDO.ninja', 'error');
+                    resetConnection();
+                });
+
+                vdo.addEventListener('track', async (event) => {
+                    log('✓ Received video/audio track!', 'success');
+                    const { track } = event.detail;
+
+                    try {
+                        if (!remoteVideo.srcObject) {
+                            remoteVideo.srcObject = new MediaStream();
+                            log('Created new MediaStream for remote video');
+                        }
+
+                        remoteVideo.srcObject.addTrack(track);
+                        log(`✓ Added ${track.kind} track to video element`, 'success');
+
+                        remoteVideo.onloadedmetadata = () => {
+                            log(`✓ Video metadata loaded: ${remoteVideo.videoWidth}x${remoteVideo.videoHeight}`, 'success');
+                            updateStatus(`✓ Stream connected! Resolution: ${remoteVideo.videoWidth}x${remoteVideo.videoHeight}`, 'connected');
+                            updateStreamInfo(`Video: ${remoteVideo.videoWidth}x${remoteVideo.videoHeight}, Track: ${track.kind}`);
+
+                            // Enable click detection for RealSense depth lookup
+                            setupClickDetection();
+                        };
+
+                        track.addEventListener('ended', () => {
+                            log('⚠ Track ended', 'warning');
+                            updateStatus('Stream ended', 'error');
+                        });
+
+                    } catch (error) {
+                        log('✗ Error handling received track: ' + error.message, 'error');
+                        updateStatus('Error connecting stream', 'error');
+                    }
+                });
+
+                vdo.addEventListener('data', (event) => {
+                    const { data, uuid } = event.detail;
+                    log(`Received data from ${uuid}: ${JSON.stringify(data)}`);
+                });
+
+                vdo.addEventListener('error', (event) => {
+                    log('✗ SDK Error: ' + JSON.stringify(event.detail), 'error');
+                    updateStatus('SDK Error: ' + event.detail.message, 'error');
+                    resetConnection();
+                });
+
+                vdo.addEventListener('peerConnected', (event) => {
+                    log('✓ Peer connected: ' + JSON.stringify(event.detail), 'success');
+                });
+
+                vdo.addEventListener('roomJoined', (event) => {
+                    log('✓ Room joined successfully: ' + JSON.stringify(event.detail), 'success');
+                });
+
+                // Connect to VDO.ninja servers
+                log('Connecting to VDO.ninja servers...');
+                await vdo.connect();
+
+                // Join the room as viewer
+                log(`Joining room: ${roomId}`);
+                await vdo.joinRoom({ room: roomId });
+
+                // Request to view the stream
+                log('Attempting to view stream with room ID: ' + roomId);
+                try {
+                    await vdo.view(roomId, {
+                        audio: true,
+                        video: true,
+                        bitrate: 5000,
+                        resolution: 2000,
+                        quality: 2,
+                        maxbitrate: 8000
+                    });
+                    log('✓ Successfully requested HIGH QUALITY stream view', 'success');
+                } catch (error) {
+                    log('✗ Error requesting stream view: ' + error.message, 'error');
+                }
+
+                isConnected = true;
+                document.getElementById('connectBtn').textContent = 'Disconnect';
+                updateStatus(`✓ Connected to room: ${roomId}. Waiting for stream...`, 'connected');
+
+                log('✓ Successfully connected and viewing room streams', 'success');
+
+            } catch (error) {
+                log('✗ Connection failed: ' + error.message, 'error');
+                updateStatus('Connection failed: ' + error.message, 'error');
+                resetConnection();
+            }
+        }
+
+        // Disconnect from stream
+        async function disconnectFromStream() {
+            try {
+                log('Disconnecting from stream...');
+                document.getElementById('connectBtn').disabled = true;
+                document.getElementById('connectBtn').textContent = 'Disconnecting...';
+
+                if (vdo) {
+                    await vdo.disconnect();
+                    vdo = null;
+                }
+
+                if (remoteVideo.srcObject) {
+                    remoteVideo.srcObject.getTracks().forEach(track => track.stop());
+                    remoteVideo.srcObject = null;
+                }
+
+                resetConnection();
+                updateStatus('Disconnected', 'ready');
+                log('✓ Disconnected successfully', 'success');
+
+            } catch (error) {
+                log('✗ Error disconnecting: ' + error.message, 'error');
+                resetConnection();
+            }
+        }
+
+        // Reset connection state
+        function resetConnection() {
+            isConnected = false;
+            document.getElementById('connectBtn').disabled = false;
+            document.getElementById('connectBtn').textContent = 'Connect to Stream';
+            updateStreamInfo('');
+        }
+
+        // Main connect button handler
+        function handleConnect() {
+            if (isConnected) {
+                disconnectFromStream();
+            } else {
+                connectToStream();
+            }
+        }
+
+        // Toggle controls visibility
+        function toggleControls() {
+            const controls = document.getElementById('controls');
+            const toggleBtn = document.getElementById('toggleControls');
+            controlsVisible = !controlsVisible;
+
+            if (controlsVisible) {
+                controls.classList.remove('hidden');
+                toggleBtn.textContent = 'Hide Controls';
+            } else {
+                controls.classList.add('hidden');
+                toggleBtn.textContent = 'Show Controls';
+            }
+        }
+
+        // Allow Enter key to connect
+        document.getElementById('roomInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !isConnected) {
+                connectToStream();
+            }
+        });
+
+        log('2D Stream Viewer initialized. Ready to connect.');
+        log('Enter room ID and click Connect to start viewing.');
+    </script>
+</body>
+</html>
